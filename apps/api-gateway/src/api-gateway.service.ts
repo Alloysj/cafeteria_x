@@ -25,7 +25,6 @@ export class ApiGatewayService {
  
   // User management services
   createUser(userDto: any) {
-    console.log(userDto, 'userDto');
     return this.usersClient.send({ cmd: 'create_user' }, userDto);
   }
   loginUser(loginDto: any) {

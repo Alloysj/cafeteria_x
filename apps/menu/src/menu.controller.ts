@@ -24,19 +24,7 @@ export class KitchenController {
   @MessagePattern({ cmd: 'mark_ready' })
   async markReady(data: { orderId: number }) {
     console.log(`Marking order #${data.orderId} as ready`);
-<<<<<<< codex/create-shared-order-status-enum
     return this.kitchenService.updateStatus(data.orderId, OrderStatus.Ready);
-=======
-    const result = await this.kitchenService.updateStatus(
-      data.orderId,
-      'ready',
-    );
-    this.ordersClient.emit(
-      { cmd: 'update_order' },
-      { id: data.orderId, status: 'ready' },
-    );
-    return result;
->>>>>>> main
   }
 
   @MessagePattern({ cmd: 'update_menu_item' })

@@ -2,10 +2,15 @@ import React, { createContext, useEffect, useState } from 'react';
 import api from '../utils/api';
 
 export interface User {
-  id: string;
+  id?: string;
   email: string;
   role?: string;
   name?: string;
+}
+
+interface AuthResult {
+  success: boolean;
+  message: string;
 }
 
 interface AuthContextType {
@@ -36,7 +41,18 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   useEffect(() => {
     const stored = localStorage.getItem('authUser');
     if (stored) {
-      setUser(JSON.parse(stored));
+      try {
+        const saved = JSON.parse(stored);
+        if (typeof saved.email === 'string') {
+          const displayUser: User = { email: saved.email };
+          setUser(displayUser);
+          localStorage.setItem('authUser', JSON.stringify(displayUser));
+        } else {
+          localStorage.removeItem('authUser');
+        }
+      } catch {
+        localStorage.removeItem('authUser');
+      }
     }
   }, []);
 
@@ -44,9 +60,15 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     setIsLoading(true);
     setError(null);
     try {
-      const { data } = await api.post<User>('/api/login', { email, password });
-      setUser(data);
-      localStorage.setItem('authUser', JSON.stringify(data));
+      const { data } = await api.post<AuthResult>('/api/login', { email, password });
+      if (!data.success) {
+        setError(data.message);
+        return false;
+      }
+      // Display state only; the API response no longer includes a user record.
+      const displayUser: User = { email };
+      setUser(displayUser);
+      localStorage.setItem('authUser', JSON.stringify(displayUser));
       return true;
     } catch (err: any) {
       setError(err.message || 'Login failed');
@@ -60,9 +82,11 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     setIsLoading(true);
     setError(null);
     try {
-      const { data } = await api.post<User>('/api/register', payload);
-      setUser(data);
-      localStorage.setItem('authUser', JSON.stringify(data));
+      const { data } = await api.post<AuthResult>('/api/register', payload);
+      if (!data.success) {
+        setError(data.message);
+        return false;
+      }
       return true;
     } catch (err: any) {
       setError(err.message || 'Registration failed');

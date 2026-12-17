@@ -23,7 +23,7 @@ import { PrismaService } from './prisma.service';
         transport: Transport.RMQ,
         options: {
           urls: ['amqp://localhost:5672'],
-          queue: 'payment_queue',
+          queue: 'payments_queue',
           queueOptions: {
             durable: false,
           },

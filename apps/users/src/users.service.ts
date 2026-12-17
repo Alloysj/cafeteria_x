@@ -1,7 +1,6 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import * as bcrypt from 'bcrypt';
-import { RpcException } from '@nestjs/microservices';
 
 
 
@@ -9,28 +8,36 @@ import { RpcException } from '@nestjs/microservices';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
   async createUser(data: { name: string; email: string; password?: string }) {
-    // Hash the password if provided
-    if (data.password) {
-      const salt = await bcrypt.genSalt(10);
-      data.password = await bcrypt.hash(data.password, salt);
+    try {
+      const password = data.password
+        ? await bcrypt.hash(data.password, 10)
+        : undefined;
+      await this.prisma.user.create({
+        data: { name: data.name, email: data.email, password },
+        select: { id: true },
+      });
+      return { success: true, message: 'Registration successful' };
+    } catch {
+      return { success: false, message: 'Registration failed' };
     }
-    return this.prisma.user.create({
-      data,
-    });
   }
 
-async loginUser(data: { email: string; password: string }) {
-    const user = await this.prisma.user.findUnique({ where: { email: data.email } });
-    if (!user) {
-      throw new RpcException('Invalid credentials');
+  async loginUser(data: { email: string; password: string }) {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { email: data.email },
+        select: { password: true },
+      });
+      const valid = user?.password
+        ? await bcrypt.compare(data.password, user.password)
+        : false;
+      if (!valid) {
+        return { success: false, message: 'Invalid credentials' };
+      }
+      return { success: true, message: 'Login successful' };
+    } catch {
+      return { success: false, message: 'Login failed' };
     }
-    const valid = user.password ? await bcrypt.compare(data.password, user.password) : false;
-    if (!valid) {
-      throw new RpcException('Invalid credentials');
-    }
-    // Return user without password or generate JWT token here if you want
-    const { password, ...result } = user;
-    return result;
   }
 
   async updateUser(id: string, data: any) {

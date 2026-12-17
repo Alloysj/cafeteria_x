@@ -8,12 +8,10 @@ export class UsersController {
 
   @MessagePattern({ cmd: 'create_user' })
   createUser(data: any) {
-    console.log(data, 'Received user...');
     return this.usersService.createUser(data);
   }
   @MessagePattern({ cmd: 'login_user' })
   loginUser(data: { email: string; password: string }) {
-    console.log(data, 'Received login...');
     return this.usersService.loginUser(data);
   }
   @MessagePattern({ cmd: 'get_users' })

@@ -7,6 +7,7 @@ import {
   Put,
   Param,
   Delete,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +20,16 @@ export class ApiGatewayController {
     @Inject('PAYMENT_SERVICE') private readonly paymentClient: ClientProxy,
     @Inject('USERS_SERVICE') private readonly usersClient: ClientProxy,
   ) {}
+
+  @Get('api/orders')
+  getOrders() {
+    return this.ordersClient.send({ cmd: 'get_orders' }, {});
+  }
+
+  @Get('api/orders/:id')
+  getOrderById(@Param('id', ParseIntPipe) id: number) {
+    return this.ordersClient.send({ cmd: 'get_order_by_id' }, { id });
+  }
 
   @Post('api/orders/create')
   createOrder(@Body() data: any) {
@@ -94,12 +105,10 @@ export class ApiGatewayController {
 
   @Post('api/register')
   registerUser(@Body() data: any) {
-    console.log(data, 'Sending user...');
     return this.usersClient.send({ cmd: 'create_user' }, data);
   }
   @Post('api/login')
   loginUser(@Body() data: any) {
-    console.log(data, 'Sending login...');
     return this.usersClient.send({ cmd: 'login_user' }, data);
   }
 

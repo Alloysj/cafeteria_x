@@ -44,7 +44,7 @@ const Login: React.FC = () => {
                 
                 {(error || authError) && (
                     <div className="p-3 bg-red-100 text-red-700 rounded-md text-sm">
-                        {error || authError}
+                        {authError || error}
                     </div>
                 )}
                 
