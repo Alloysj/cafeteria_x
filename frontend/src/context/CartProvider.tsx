@@ -15,11 +15,16 @@ import {
 import type { CartItem } from '../types/cart';
 import { writeStorage } from '../utils/storage';
 
-export function CartProvider({ children }: PropsWithChildren) {
-  const [items, dispatch] = useReducer(cartReducer, undefined, restoreCart);
+export function CartProvider({
+  children,
+  persist = true,
+}: PropsWithChildren<{ persist?: boolean }>) {
+  const [items, dispatch] = useReducer(cartReducer, undefined, () =>
+    persist ? restoreCart() : [],
+  );
   useEffect(() => {
-    writeStorage(CART_KEY, JSON.stringify({ version: 1, items }));
-  }, [items]);
+    if (persist) writeStorage(CART_KEY, JSON.stringify({ version: 1, items }));
+  }, [items, persist]);
   const addItem = useCallback(
     (item: Omit<CartItem, 'quantity'>) => dispatch({ type: 'add', item }),
     [],
@@ -35,8 +40,9 @@ export function CartProvider({ children }: PropsWithChildren) {
   );
   const clearCart = useCallback(() => {
     dispatch({ type: 'clear' });
-    writeStorage(CART_KEY, JSON.stringify({ version: 1, items: [] }));
-  }, []);
+    if (persist)
+      writeStorage(CART_KEY, JSON.stringify({ version: 1, items: [] }));
+  }, [persist]);
   const value = useMemo(
     () => ({
       items,

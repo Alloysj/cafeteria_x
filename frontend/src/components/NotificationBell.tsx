@@ -1,8 +1,14 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from './ui';
 import { Drawer } from './Drawer';
 import { EmptyState } from './feedback';
-export type Notification = { id: string; message: string; isRead: boolean };
+export type Notification = {
+  id: string;
+  message: string;
+  isRead: boolean;
+  href?: string;
+};
 export default function NotificationBell({
   notifications,
   markAsRead,
@@ -26,6 +32,15 @@ export default function NotificationBell({
           <ul className="space-y-3">
             {notifications.map((item) => (
               <li key={item.id}>
+                {item.href && (
+                  <Link
+                    className="mb-2 block text-sm font-semibold text-blue-700"
+                    to={item.href}
+                    onClick={() => setOpen(false)}
+                  >
+                    View related order
+                  </Link>
+                )}
                 <Button
                   variant="secondary"
                   className="w-full justify-start text-left"

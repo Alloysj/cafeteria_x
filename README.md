@@ -214,6 +214,13 @@ gateway, and the frontend. Starting the gateway alone does not start the users s
 
 ## Planned Features
 
+The frontend now includes isolated development previews for the customer,
+cashier, cook, and administrator workflows. Run the frontend and visit
+`http://localhost:5173/preview`. These screens use labelled sample data; business
+actions remain disabled and the previews are excluded from production builds.
+See [frontend preview documentation](frontend/README.md) and the
+[backend handoff](frontend/docs/backend-handoff.md) for current boundaries.
+
 * Place and track orders
 * Assign orders to kitchen staff
 * Process payments

@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:preview-build": "node scripts/check-preview-build.mjs",
+    "test:production": "npm run build && npm run check:preview-build && playwright test --config playwright.production.config.ts"
   },
   "dependencies": {
     "@react-oauth/google": "^0.12.2",
