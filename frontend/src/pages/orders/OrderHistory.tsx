@@ -1,27 +1,16 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { useOrders } from '../../hooks/useOrders';
-import OrderCard from '../../components/OrderCard';
-
-const OrderHistory: React.FC = () => {
-  const { orders } = useOrders();
-
+import { PageHeader } from '../../components/ui';
+import { UnavailableState } from '../../components/feedback';
+export default function OrderHistory() {
   return (
-    <div className="min-h-screen bg-gray-50 p-4 space-y-4">
-      <h1 className="text-2xl font-bold">Order History</h1>
-      {orders.length === 0 ? (
-        <p>No orders yet.</p>
-      ) : (
-        <div className="space-y-4">
-          {orders.map((order) => (
-            <Link key={order.id} to={`/orders/${order.id}/summary`}>
-              <OrderCard order={order} />
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
+    <>
+      <PageHeader
+        title="Your order history"
+        description="A place for your past orders and favourites."
+      />
+      <UnavailableState
+        title="Personal order history is coming next"
+        description="Your account's order history will appear here once secure account access is connected. We will not show other customers' orders."
+      />
+    </>
   );
-};
-
-export default OrderHistory;
+}

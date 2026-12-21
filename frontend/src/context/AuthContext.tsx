@@ -1,110 +1,81 @@
-import React, { createContext, useEffect, useState } from 'react';
-import api from '../utils/api';
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { AuthContext, type User } from './auth-state';
+import { authService } from '../services/authService';
+import { normalizeError } from '../utils/api';
+import { readStorage, writeStorage, removeStorage } from '../utils/storage';
+import type { RegisterRequest } from '../types/api';
+import { useCart } from '../hooks/useCart';
 
-export interface User {
-  id?: string;
-  email: string;
-  role?: string;
-  name?: string;
+function restoreUser(): User | null {
+  try {
+    const saved: unknown = JSON.parse(readStorage('authUser') ?? 'null');
+    // Display state only. Never restore client-supplied roles as verified access.
+    if (
+      saved &&
+      typeof saved === 'object' &&
+      'email' in saved &&
+      typeof saved.email === 'string'
+    )
+      return { email: saved.email };
+  } catch {
+    /* Ignore invalid local display state. */
+  }
+  return null;
 }
-
-interface AuthResult {
-  success: boolean;
-  message: string;
-}
-
-interface AuthContextType {
-  user: User | null;
-  isLoading: boolean;
-  error: string | null;
-  login: (email: string, password: string) => Promise<boolean>;
-  register: (data: { email: string; password: string; name?: string }) => Promise<boolean>;
-  logout: () => void;
-}
-
-export const AuthContext = createContext<AuthContextType>({
-  user: null,
-  isLoading: false,
-  error: null,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  login: async () => false,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  register: async () => false,
-  logout: () => {},
-});
-
-export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+export function AuthProvider({ children }: PropsWithChildren) {
+  const [user, setUser] = useState<User | null>(restoreUser);
+  const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const busy = useRef(false);
+  const { clearCart } = useCart();
   useEffect(() => {
-    const stored = localStorage.getItem('authUser');
-    if (stored) {
-      try {
-        const saved = JSON.parse(stored);
-        if (typeof saved.email === 'string') {
-          const displayUser: User = { email: saved.email };
-          setUser(displayUser);
-          localStorage.setItem('authUser', JSON.stringify(displayUser));
-        } else {
-          localStorage.removeItem('authUser');
-        }
-      } catch {
-        localStorage.removeItem('authUser');
-      }
-    }
-  }, []);
-
-  const login = async (email: string, password: string) => {
-    setIsLoading(true);
+    if (user) writeStorage('authUser', JSON.stringify({ email: user.email }));
+    else removeStorage('authUser');
+  }, [user]);
+  const authenticate = async (
+    payload: RegisterRequest | { email: string; password: string },
+    registration: boolean,
+  ) => {
+    if (busy.current) return false;
+    busy.current = true;
+    setLoading(true);
     setError(null);
     try {
-      const { data } = await api.post<AuthResult>('/api/login', { email, password });
-      if (!data.success) {
-        setError(data.message);
+      const result = registration
+        ? await authService.register(payload as RegisterRequest)
+        : await authService.login(payload);
+      if (!result.success) {
+        setError(result.message);
         return false;
       }
-      // Display state only; the API response no longer includes a user record.
-      const displayUser: User = { email };
-      setUser(displayUser);
-      localStorage.setItem('authUser', JSON.stringify(displayUser));
+      if (!registration) setUser({ email: payload.email });
       return true;
-    } catch (err: any) {
-      setError(err.message || 'Login failed');
+    } catch (cause) {
+      setError(normalizeError(cause).message);
       return false;
     } finally {
-      setIsLoading(false);
+      busy.current = false;
+      setLoading(false);
     }
   };
-
-  const register = async (payload: { email: string; password: string; name?: string }) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const { data } = await api.post<AuthResult>('/api/register', payload);
-      if (!data.success) {
-        setError(data.message);
-        return false;
-      }
-      return true;
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('authUser');
+    setError(null);
+    removeStorage('authUser');
+    clearCart();
   };
-
   return (
-    <AuthContext.Provider value={{ user, isLoading, error, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        error,
+        login: (email, password) => authenticate({ email, password }, false),
+        register: (payload) => authenticate(payload, true),
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
-};
-
+}

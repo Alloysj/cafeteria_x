@@ -1,55 +1,22 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useCart } from '../../hooks/useCart';
-import { useOrders, type OrderItem } from '../../hooks/useOrders';
-
-const PlaceOrder: React.FC = () => {
-  const { cart, removeFromCart, clearCart, total } = useCart();
-  const { placeOrder } = useOrders();
-  const navigate = useNavigate();
-
-  const handlePlaceOrder = async () => {
-    if (cart.length === 0) return;
-    const items: OrderItem[] = cart.map((c) => ({
-      id: c.id,
-      name: c.name,
-      price: c.price,
-      quantity: 1,
-    }));
-    const order = await placeOrder(items);
-    clearCart();
-    navigate(`/orders/${order.id}/summary`);
-  };
-
+import { CartContents } from '../../components/cart';
+import { PageHeader, Card } from '../../components/ui';
+import { UnavailableState } from '../../components/feedback';
+export default function PlaceOrder() {
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <h1 className="text-2xl font-bold mb-4">Place Order</h1>
-      {cart.length === 0 ? (
-        <p>Your cart is empty.</p>
-      ) : (
-        <div className="space-y-4">
-          {cart.map((item) => (
-            <div key={item.id} className="flex justify-between bg-white p-3 rounded-lg shadow">
-              <span>{item.name}</span>
-              <div className="flex items-center space-x-4">
-                <span>KES {item.price}</span>
-                <button onClick={() => removeFromCart(item.id)} className="text-red-500">
-                  Remove
-                </button>
-              </div>
-            </div>
-          ))}
-          <div className="font-bold">Total: KES {total}</div>
-          <button
-            onClick={handlePlaceOrder}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-          >
-            Confirm Order
-          </button>
-        </div>
-      )}
-    </div>
+    <>
+      <PageHeader
+        title="Review your order"
+        description="Make it just right. Your cart is saved on this browser."
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card>
+          <CartContents />
+        </Card>
+        <UnavailableState
+          title="Checkout is coming next"
+          description="You can explore the sample menu and save your selection. Online ordering will be available once live menu and checkout services are connected. No order has been placed."
+        />
+      </div>
+    </>
   );
-};
-
-export default PlaceOrder;
+}

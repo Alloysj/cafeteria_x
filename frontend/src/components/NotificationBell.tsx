@@ -1,35 +1,52 @@
-import React from "react";
-import { useNotification } from "../hooks/useNotification";
-import { Notification } from "../types/Notification";
-
-const NotificationBell: React.FC = () => {
-  const { notifications, markAsRead } = useNotification();
-
-  const handleNotificationClick = (notification: Notification) => {
-    markAsRead(notification.id);
-  };
-
+import { useState } from 'react';
+import { Button } from './ui';
+import { Drawer } from './Drawer';
+import { EmptyState } from './feedback';
+export type Notification = { id: string; message: string; isRead: boolean };
+export default function NotificationBell({
+  notifications,
+  markAsRead,
+}: {
+  notifications: Notification[];
+  markAsRead: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const count = notifications.filter((item) => !item.isRead).length;
   return (
-    <div className="notification-bell">
-      <button className="notification-bell__button">
-        Notifications ({notifications.length})
-      </button>
-      <div className="notification-bell__dropdown">
-        {notifications.map((notification) => (
-          <div
-            key={notification.id}
-            className={`notification-bell__item ${
-              notification.isRead ? "read" : "unread"
-            }`}
-            onClick={() => handleNotificationClick(notification)}
-          >
-            {notification.message}
-          </div>
-        ))}
-      </div>
-    </div>
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+      >
+        Notifications ({count})
+      </Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title="Notifications">
+        {notifications.length ? (
+          <ul className="space-y-3">
+            {notifications.map((item) => (
+              <li key={item.id}>
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start text-left"
+                  onClick={() => markAsRead(item.id)}
+                  disabled={item.isRead}
+                >
+                  {item.message}
+                  {!item.isRead && (
+                    <span className="sr-only"> — mark as read</span>
+                  )}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="You're all caught up"
+            description="New notifications will appear here."
+          />
+        )}
+      </Drawer>
+    </>
   );
-};
-
-export default NotificationBell;
-
+}

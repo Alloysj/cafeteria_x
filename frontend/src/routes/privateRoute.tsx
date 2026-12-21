@@ -1,25 +1,15 @@
-import React from "react";
-import { Navigate, Outlet } from "react-router-dom";
-
-interface PrivateRouteProps {
-    isAuthenticated: boolean;
-    role: "user" | "staff" | "admin";
-    allowedRoles: ("user" | "staff" | "admin")[];
+import { Navigate, Outlet } from 'react-router-dom';
+import useAuth from '../hooks/useAuth';
+import type { Role } from '../context/auth-state';
+// Presentation guard only. Backend authentication/authorization is a separate stage.
+export default function PrivateRoute({
+  allowedRoles,
+}: {
+  allowedRoles?: Role[];
+}) {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (allowedRoles && (!user.role || !allowedRoles.includes(user.role)))
+    return <Navigate to="/not-authorized" replace />;
+  return <Outlet />;
 }
-
-const PrivateRoute: React.FC<PrivateRouteProps> = ({ isAuthenticated, role, allowedRoles }) => {
-    if (!isAuthenticated) {
-        // Redirect to login if not authenticated
-        return <Navigate to="/login" />;
-    }
-
-    if (!allowedRoles.includes(role)) {
-        // Redirect to a "Not Authorized" page if the role is not allowed
-        return <Navigate to="/not-authorized" />;
-    }
-
-    // Render the child components if authenticated and role is allowed
-    return <Outlet />;
-};
-
-export default PrivateRoute;

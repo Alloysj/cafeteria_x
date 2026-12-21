@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .env
+.agents
+playwright-report/
+test-results/
+coverage/

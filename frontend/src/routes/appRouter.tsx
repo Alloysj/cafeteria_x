@@ -1,56 +1,69 @@
-import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import Home from "../pages/Home";
-import Register from "../pages/Register";
-import Login from "../pages/Login";
-import NotFound from "../pages/NotFound";
-import PrivateRoute from "./privateRoute";
-import AdminDashboard from "../pages/dashboard/AdminDashboard";
-import StaffDashboard from "../pages/dashboard/StaffDashboard";
-import Orders from "../pages/orders/Orders";
-import PlaceOrder from "../pages/orders/PlaceOrder";
-import OrderSummary from "../pages/orders/OrderSummary";
-import PayOrder from "../pages/orders/PayOrder";
-import OrderHistory from "../pages/orders/OrderHistory";
-import App from "../App"; // Assuming you have an App component for the main layout
-
-const AppRouter: React.FC = () => {
-    const isAuthenticated = true; // Replace with actual authentication logic
-    const userRole = "user"; // Replace with actual role logic (e.g., "user", "staff", "admin")
-
-    return (
-        <Router>
-            <Routes>
-                <Route path="/" element={<App />} />
-                <Route path="/cafeteria" element={<Home />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/login" element={<Login />} />
-
-                {/* Private Routes */}
-                <Route
-                    element={<PrivateRoute isAuthenticated={isAuthenticated} role={userRole} allowedRoles={["admin"]} />}
-                >
-                    <Route path="/admin" element={<AdminDashboard />} />
-                </Route>
-                <Route
-                    element={<PrivateRoute isAuthenticated={isAuthenticated} role={userRole} allowedRoles={["staff"]} />}
-                >
-                    <Route path="/staff" element={<StaffDashboard />} />
-                    <Route path="/staff/orders" element={<Orders />} />
-                </Route>
-                <Route
-                    element={<PrivateRoute isAuthenticated={isAuthenticated} role={userRole} allowedRoles={["user"]} />}
-                >
-                    <Route path="/orders/new" element={<PlaceOrder />} />
-                    <Route path="/orders/:id/summary" element={<OrderSummary />} />
-                    <Route path="/orders/:id/pay" element={<PayOrder />} />
-                    <Route path="/orders/history" element={<OrderHistory />} />
-                </Route>
-
-                <Route path="*" element={<NotFound />} />
-            </Routes>
-        </Router>
-    );
-};
-
-export default AppRouter;
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Spinner } from '../components/feedback';
+import App from '../App';
+import Home from '../pages/Home';
+import Login from '../pages/Login';
+import NotFound from '../pages/NotFound';
+import AccessDenied from '../pages/AccessDenied';
+import PlaceOrder from '../pages/orders/PlaceOrder';
+import OrderSummary from '../pages/orders/OrderSummary';
+import PayOrder from '../pages/orders/PayOrder';
+import OrderHistory from '../pages/orders/OrderHistory';
+import Orders from '../pages/orders/Orders';
+import AdminDashboard from '../pages/dashboard/AdminDashboard';
+import StaffDashboard from '../pages/dashboard/StaffDashboard';
+import PrivateRoute from './privateRoute';
+import {
+  PublicLayout,
+  CustomerLayout,
+  OperationsLayout,
+} from '../components/layouts';
+const Register = lazy(() => import('../pages/Register'));
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<App />} />
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/register"
+          element={
+            <Suspense fallback={<Spinner label="Loading registration…" />}>
+              <Register />
+            </Suspense>
+          }
+        />
+        <Route path="/not-authorized" element={<AccessDenied />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+      <Route element={<CustomerLayout />}>
+        <Route path="/cafeteria" element={<Home />} />
+        <Route path="/orders/new" element={<PlaceOrder />} />
+        <Route element={<PrivateRoute />}>
+          <Route path="/orders/:id/summary" element={<OrderSummary />} />
+          <Route path="/orders/:id/pay" element={<PayOrder />} />
+          <Route path="/orders/history" element={<OrderHistory />} />
+        </Route>
+      </Route>
+      <Route element={<OperationsLayout />}>
+        <Route element={<PrivateRoute allowedRoles={['admin']} />}>
+          <Route path="/admin" element={<AdminDashboard />} />
+        </Route>
+        <Route
+          element={<PrivateRoute allowedRoles={['cashier', 'cook', 'admin']} />}
+        >
+          <Route path="/staff" element={<StaffDashboard />} />
+          <Route path="/staff/orders" element={<Orders />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+export default function AppRouter() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}

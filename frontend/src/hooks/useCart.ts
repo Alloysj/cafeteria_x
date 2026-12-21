@@ -1,29 +1,7 @@
-import { useState } from "react";
-
-interface FoodItem {
-    id: number;
-    name: string;
-    price: number;
-    available: boolean;
-    image: string;
+import { useContext } from 'react';
+import { CartContext } from '../context/cart-state';
+export function useCart() {
+  const value = useContext(CartContext);
+  if (!value) throw new Error('useCart requires CartProvider');
+  return value;
 }
-
-export const useCart = () => {
-    const [cart, setCart] = useState<FoodItem[]>([]);
-
-    const addToCart = (item: FoodItem) => {
-        setCart((prevCart) => [...prevCart, item]);
-    };
-
-    const removeFromCart = (id: number) => {
-        setCart((prevCart) => prevCart.filter((item) => item.id !== id));
-    };
-
-    const clearCart = () => {
-        setCart([]);
-    };
-
-    const total = cart.reduce((sum, item) => sum + item.price, 0);
-
-    return { cart, addToCart, removeFromCart, clearCart, total };
-};

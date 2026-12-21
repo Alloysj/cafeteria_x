@@ -1,25 +1,13 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import useAuth from '../hooks/useAuth';
-
-const Sidebar: React.FC = () => {
-  const { user } = useAuth();
-
-  if (!user) return null;
-
+import { NavigationLinks } from './navigation';
+export default function Sidebar() {
   return (
-    <aside className="w-48 bg-gray-100 p-4 space-y-2">
-      <nav className="space-y-2">
-        <Link to="/orders/new" className="block p-2 rounded hover:bg-gray-200">
-          Place Order
-        </Link>
-        <Link to="/orders/history" className="block p-2 rounded hover:bg-gray-200">
-          Order History
-        </Link>
+    <aside className="hidden w-56 shrink-0 border-r border-slate-200 bg-white p-5 lg:block">
+      <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">
+        Workspace
+      </p>
+      <nav aria-label="Workspace navigation">
+        <NavigationLinks vertical />
       </nav>
     </aside>
   );
-};
-
-export default Sidebar;
-
+}
