@@ -9,8 +9,14 @@ import type {
   MenuItemView,
 } from '../types/screens';
 import { formatMoney } from '../utils/money';
-import { menu, orders, previewDate, staff } from './fixtures';
-import { BlockedAction, SelectField, StatCard } from './components';
+import { previewDate } from './fixtures';
+import {
+  BlockedAction,
+  OrderPreviewCard,
+  SelectField,
+  StatCard,
+} from './components';
+import { usePreviewData } from './state';
 import {
   dateRange,
   orderTotalMinor,
@@ -20,33 +26,34 @@ import {
 } from './selectors';
 
 export function AdminOverview() {
+  const { menu, orders, users } = usePreviewData();
   const totals = salesSummary(orders);
   return (
     <>
       <PageHeader
         title="Your cafeteria at a glance"
-        description="Sample overview · 20–21 December 2026 · Africa/Nairobi"
+        description="Overview · 20–21 December 2026 · Africa/Nairobi"
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Sample paid sales"
+          title="Paid sales"
           value={formatMoney(totals.paidSalesMinor / 100)}
-          detail="Confirmed cash in fixture records"
+          detail="Confirmed cash payments"
         />
         <StatCard
-          title="Sample orders"
+          title="Orders"
           value={totals.orders}
           detail={`${totals.paidOrders} paid orders`}
         />
         <StatCard
           title="In preparation"
           value={totals.preparing}
-          detail="Paid sample orders only"
+          detail="Paid orders only"
         />
         <StatCard
           title="Ready to collect"
           value={totals.ready}
-          detail="Paid sample orders only"
+          detail="Paid orders only"
         />
       </div>
       <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -54,9 +61,13 @@ export function AdminOverview() {
           [
             'menu',
             'Menu management',
-            `${menu.filter((item) => item.available).length} of ${menu.length} sample dishes available`,
+            `${menu.filter((item) => item.available).length} of ${menu.length} dishes available`,
           ],
-          ['staff', 'Team & roles', `${staff.length} sample staff accounts`],
+          [
+            'staff',
+            'Team & roles',
+            `${users.filter((user) => user.role !== 'customer').length} staff accounts`,
+          ],
           ['reports', 'Sales & orders', 'Explore dates and payment totals'],
         ].map(([path, title, description]) => (
           <Card key={path}>
@@ -69,7 +80,7 @@ export function AdminOverview() {
         ))}
       </div>
       <Card className="mt-6">
-        <h2 className="mb-5 text-lg font-semibold">Sample order progress</h2>
+        <h2 className="mb-5 text-lg font-semibold">Order progress</h2>
         <dl className="grid gap-4 md:grid-cols-3">
           {Object.entries(preparationLabels).map(([value, label]) => (
             <div
@@ -84,6 +95,55 @@ export function AdminOverview() {
           ))}
         </dl>
       </Card>
+      <div className="mt-6 grid gap-5 xl:grid-cols-2">
+        <section>
+          <h2 className="mb-4 text-lg font-semibold">Recent orders</h2>
+          <div className="space-y-4">
+            {[...orders]
+              .sort(
+                (left, right) =>
+                  Date.parse(right.createdAt) - Date.parse(left.createdAt),
+              )
+              .slice(0, 3)
+              .map((order) => (
+                <OrderPreviewCard key={order.id} order={order} />
+              ))}
+          </div>
+        </section>
+        <Card>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Menu snapshot</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {menu.filter((item) => item.available).length} of {menu.length}{' '}
+                items available to order
+              </p>
+            </div>
+            <Link
+              className="font-semibold text-blue-700"
+              to="/preview/admin/menu"
+            >
+              Manage menu
+            </Link>
+          </div>
+          <ul className="mt-4 divide-y divide-slate-200">
+            {menu.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div>
+                  <p className="font-medium">{item.name}</p>
+                  <p className="text-sm text-slate-500">{item.category}</p>
+                </div>
+                <Badge tone={item.available ? 'success' : 'warning'}>
+                  {item.available ? 'Available' : 'Unavailable'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
     </>
   );
 }
@@ -179,7 +239,7 @@ function MenuEditor({
         </Button>
         {checked && valid && (
           <InlineAlert>
-            Draft is valid. The sample menu has not changed.
+            Draft is valid. The menu has not changed.
           </InlineAlert>
         )}
         <BlockedAction
@@ -194,6 +254,7 @@ export function MenuManagement() {
   const [search, setSearch] = useState('');
   const [availability, setAvailability] = useState('all');
   const [editing, setEditing] = useState<MenuItemView | 'new' | null>(null);
+  const { menu } = usePreviewData();
   const visible = menu.filter(
     (item) =>
       item.name.toLowerCase().includes(search.toLowerCase()) &&
@@ -204,7 +265,7 @@ export function MenuManagement() {
     <>
       <PageHeader
         title="Menu management"
-        description="Review sample prices and availability. Draft changes are never saved."
+        description="Review menu prices and availability. Draft changes are never saved."
         action={
           <Button onClick={() => setEditing('new')}>New menu draft</Button>
         }
@@ -336,6 +397,8 @@ export function StaffManagement() {
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('all');
   const [editing, setEditing] = useState<AccountSummary | 'new' | null>(null);
+  const { users } = usePreviewData();
+  const staff = users.filter((person) => person.role !== 'customer');
   const visible = staff.filter(
     (person) =>
       (role === 'all' || person.role === role) &&
@@ -347,7 +410,7 @@ export function StaffManagement() {
     <>
       <PageHeader
         title="Team & roles"
-        description="Sample staff accounts. Roles shown here do not grant real access."
+        description="Review staff accounts. Role changes are drafts and do not change access."
         action={
           <Button onClick={() => setEditing('new')}>New staff draft</Button>
         }
@@ -399,13 +462,14 @@ export function StaffManagement() {
 export function ReportsScreen() {
   const [from, setFrom] = useState(previewDate);
   const [to, setTo] = useState(previewDate);
+  const { orders } = usePreviewData();
   const invalid = !!from && !!to && from > to;
   const visible = dateRange(orders, from, to);
   const totals = salesSummary(visible);
   return (
     <>
       <PageHeader
-        title="Sample sales & order reports"
+        title="Sales & order reports"
         description="Filtered by order date in Africa/Nairobi. Paid sales exclude unpaid orders."
       />
       <div className="mb-6 grid gap-4 md:grid-cols-2">
@@ -428,38 +492,38 @@ export function ReportsScreen() {
         </InlineAlert>
       ) : !visible.length ? (
         <EmptyState
-          title="No sample orders in this range"
-          description="The sample dataset covers 20–21 December 2026."
+          title="No orders in this range"
+          description="The available records cover 20–21 December 2026."
         />
       ) : (
         <>
           <div className="mb-6 grid gap-4 md:grid-cols-3">
             <StatCard
-              title="Sample paid sales"
+              title="Paid sales"
               value={formatMoney(totals.paidSalesMinor / 100)}
               detail="Paid cash records only"
             />
             <StatCard
-              title="Sample orders"
+              title="Orders"
               value={totals.orders}
               detail={`${totals.paidOrders} paid · ${totals.orders - totals.paidOrders} unpaid`}
             />
             <StatCard
               title="Collected"
               value={totals.collected}
-              detail="Paid and collected sample orders"
+              detail="Paid and collected orders"
             />
           </div>
           <Card>
             <div
               className="overflow-x-auto"
               role="region"
-              aria-label="Sample order report table"
+              aria-label="Order report table"
               tabIndex={0}
             >
               <table className="w-full min-w-[580px] text-left text-sm">
                 <caption className="pb-4 text-left font-semibold">
-                  Sample order report — not real business performance
+                  Order report
                 </caption>
                 <thead>
                   <tr className="border-b border-slate-200">

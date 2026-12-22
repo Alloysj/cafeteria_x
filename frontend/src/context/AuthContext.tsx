@@ -5,18 +5,44 @@ import { normalizeError } from '../utils/api';
 import { readStorage, writeStorage, removeStorage } from '../utils/storage';
 import type { RegisterRequest } from '../types/api';
 import { useCart } from '../hooks/useCart';
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from './demo-accounts';
+import type { Role } from './auth-state';
+
+function isRole(value: unknown): value is Role {
+  return (
+    value === 'customer' ||
+    value === 'cashier' ||
+    value === 'cook' ||
+    value === 'admin'
+  );
+}
 
 function restoreUser(): User | null {
   try {
     const saved: unknown = JSON.parse(readStorage('authUser') ?? 'null');
-    // Display state only. Never restore client-supplied roles as verified access.
     if (
       saved &&
       typeof saved === 'object' &&
       'email' in saved &&
       typeof saved.email === 'string'
-    )
-      return { email: saved.email };
+    ) {
+      // Demo roles are presentation-only; real authorization remains server-owned.
+      if (
+        'isDemo' in saved &&
+        saved.isDemo === true &&
+        'role' in saved &&
+        isRole(saved.role)
+      )
+        return {
+          email: saved.email,
+          role: saved.role,
+          isDemo: true,
+          ...('name' in saved && typeof saved.name === 'string'
+            ? { name: saved.name }
+            : {}),
+        };
+      return { email: saved.email, role: 'customer' };
+    }
   } catch {
     /* Ignore invalid local display state. */
   }
@@ -29,7 +55,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const busy = useRef(false);
   const { clearCart } = useCart();
   useEffect(() => {
-    if (user) writeStorage('authUser', JSON.stringify({ email: user.email }));
+    if (user) writeStorage('authUser', JSON.stringify(user));
     else removeStorage('authUser');
   }, [user]);
   const authenticate = async (
@@ -48,11 +74,46 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setError(result.message);
         return false;
       }
-      if (!registration) setUser({ email: payload.email });
+      if (!registration)
+        setUser({ email: payload.email, role: 'customer' });
       return true;
     } catch (cause) {
       setError(normalizeError(cause).message);
       return false;
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  };
+  const login = async (email: string, password: string): Promise<Role | null> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const demoAccount = DEMO_ACCOUNTS.find(
+      (account) => account.email === normalizedEmail,
+    );
+    if (!demoAccount)
+      return (await authenticate(
+        { email: normalizedEmail, password },
+        false,
+      ))
+        ? 'customer'
+        : null;
+
+    if (busy.current) return null;
+    busy.current = true;
+    setLoading(true);
+    setError(null);
+    try {
+      if (password !== DEMO_PASSWORD) {
+        setError('Use the demo password shown above.');
+        return null;
+      }
+      setUser({
+        email: demoAccount.email,
+        name: demoAccount.name,
+        role: demoAccount.role,
+        isDemo: true,
+      });
+      return demoAccount.role;
     } finally {
       busy.current = false;
       setLoading(false);
@@ -70,7 +131,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         user,
         isLoading,
         error,
-        login: (email, password) => authenticate({ email, password }, false),
+        login,
         register: (payload) => authenticate(payload, true),
         logout,
       }}

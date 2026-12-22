@@ -60,14 +60,14 @@ export function ScreenState({ children }: PropsWithChildren) {
   if (scenario === 'empty')
     return (
       <EmptyState
-        title="No sample results"
-        description="This is the empty-state preview. Switch to populated to review sample content."
+        title="No results"
+        description="This is the empty state. Switch to populated to review the available content."
       />
     );
   if (scenario === 'error')
     return (
       <ErrorState
-        message="Sample error: this screen could not load. No service request was made."
+        message="This screen could not load. No service request was made."
         retry={() => setScenario('ready')}
       />
     );
@@ -75,7 +75,7 @@ export function ScreenState({ children }: PropsWithChildren) {
     return (
       <UnavailableState
         title="Feature unavailable"
-        description="This capability is not connected yet. No orders, payments, or account changes can be submitted."
+        description="This capability is unavailable in the selected screen state."
       />
     );
   return children;

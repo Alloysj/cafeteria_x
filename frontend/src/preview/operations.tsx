@@ -1,28 +1,59 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Card, FormField, PageHeader } from '../components/ui';
 import { EmptyState, InlineAlert } from '../components/feedback';
 import type { OrderSummaryView } from '../types/screens';
 import { formatMoney } from '../utils/money';
-import { orders, staff } from './fixtures';
 import {
   BlockedAction,
   OrderPreviewCard,
   SelectField,
   StatCard,
 } from './components';
+import { usePreviewData } from './state';
 import { kitchenOrders, orderTotalMinor, preparationLabels } from './selectors';
 
 export function CashDraft({ order }: { order: OrderSummaryView }) {
   const [received, setReceived] = useState('');
   const [checked, setChecked] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const { users, updateOrder, updatePayment } = usePreviewData();
+  const cashier = users.find((person) => person.role === 'cashier');
   const receivedMinor = Math.round(Number(received) * 100);
   const valid =
     /^\d+(\.\d{1,2})?$/.test(received) &&
     Number.isSafeInteger(receivedMinor) &&
     receivedMinor >= orderTotalMinor(order);
+  const confirmPayment = () => {
+    setChecked(true);
+    if (!valid || order.payment.status === 'paid') return;
+
+    const receiptNumber = `R-${order.id.slice(-3)}`;
+    updatePayment(order.id, {
+      status: 'paid',
+      method: 'cash',
+      amountMinor: orderTotalMinor(order),
+      confirmedAt: new Date().toISOString(),
+      cashierName: cashier?.name ?? 'Cashier',
+      receiptNumber,
+    });
+    updateOrder(order.id, { preparation: 'queued' });
+    setFeedback(
+      `Payment confirmed for order ${order.id}. Receipt ${receiptNumber}.`,
+    );
+  };
+  if (order.payment.status === 'paid')
+    return (
+      <Card>
+        <InlineAlert tone="success">
+          {feedback ||
+            `Payment already recorded for order ${order.id}. Receipt ${order.payment.receiptNumber}.`}
+        </InlineAlert>
+      </Card>
+    );
   return (
     <Card>
-      <h2 className="mb-4 text-lg font-semibold">Cash confirmation draft</h2>
+      <h2 className="mb-4 text-lg font-semibold">Cash payment</h2>
       <p className="mb-4 text-sm">
         Amount due: <strong>{formatMoney(orderTotalMinor(order) / 100)}</strong>
       </p>
@@ -51,16 +82,20 @@ export function CashDraft({ order }: { order: OrderSummaryView }) {
       </Button>
       {checked && valid && (
         <InlineAlert>
-          Draft checked. Change would be{' '}
+          Amount checked. Change would be{' '}
           {formatMoney((receivedMinor - orderTotalMinor(order)) / 100)}. No
           payment was recorded.
         </InlineAlert>
       )}
       <div className="mt-5">
-        <BlockedAction
-          label="Confirm cash payment"
-          reason="Cash confirmation is not connected. Checking this draft does not change the order or create a receipt."
-        />
+        <Button disabled={!valid} onClick={confirmPayment}>
+          Record cash payment
+        </Button>
+        {feedback && (
+          <div className="mt-3">
+            <InlineAlert tone="success">{feedback}</InlineAlert>
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -69,8 +104,7 @@ export function ReceiptPreview({ order }: { order: OrderSummaryView }) {
   if (order.payment.status !== 'paid') return null;
   return (
     <Card>
-      <Badge tone="warning">SAMPLE — NOT A VALID RECEIPT</Badge>
-      <h2 className="mt-4 font-semibold">
+      <h2 className="font-semibold">
         Cash receipt {order.payment.receiptNumber}
       </h2>
       <dl className="mt-4 space-y-3 text-sm">
@@ -81,7 +115,7 @@ export function ReceiptPreview({ order }: { order: OrderSummaryView }) {
           </dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
-          <dt>Sample cashier</dt>
+          <dt>Cashier</dt>
           <dd>{order.payment.cashierName}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-2">
@@ -101,6 +135,7 @@ export function ReceiptPreview({ order }: { order: OrderSummaryView }) {
 export function CashierScreen() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('unpaid');
+  const { orders } = usePreviewData();
   const visible = orders.filter(
     (order) =>
       (status === 'all' || order.payment.status === status) &&
@@ -112,7 +147,7 @@ export function CashierScreen() {
     <>
       <PageHeader
         title="Cashier workspace"
-        description="Review sample orders and cash payment drafts. No money is collected here."
+        description="Record cash payments and review receipts."
       />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <StatCard
@@ -120,7 +155,7 @@ export function CashierScreen() {
           value={
             orders.filter((order) => order.payment.status === 'unpaid').length
           }
-          detail="Sample orders"
+          detail="Orders"
         />
         <StatCard
           title="Ready for collection"
@@ -131,7 +166,7 @@ export function CashierScreen() {
                 order.preparation === 'ready',
             ).length
           }
-          detail="Paid sample orders only"
+          detail="Paid orders only"
         />
         <StatCard
           title="Payment method"
@@ -159,7 +194,17 @@ export function CashierScreen() {
       {visible.length ? (
         <div className="grid gap-5 xl:grid-cols-2">
           {visible.map((order) => (
-            <OrderPreviewCard key={order.id} order={order} />
+            <div key={order.id} className="space-y-3">
+              <OrderPreviewCard order={order} />
+              <Link
+                className="btn btn-primary"
+                to={`/preview/cashier/orders/${order.id}`}
+              >
+                {order.payment.status === 'unpaid'
+                  ? 'Record cash payment'
+                  : 'Review payment'}
+              </Link>
+            </div>
           ))}
         </div>
       ) : (
@@ -173,6 +218,8 @@ export function CashierScreen() {
 }
 export function CollectionScreen() {
   const [search, setSearch] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const { orders, updateOrder } = usePreviewData();
   const visible = orders.filter(
     (order) =>
       order.payment.status === 'paid' &&
@@ -185,8 +232,13 @@ export function CollectionScreen() {
     <>
       <PageHeader
         title="Ready for collection"
-        description="Only paid, ready sample orders appear here."
+        description="Only paid, ready orders appear here."
       />
+      {feedback && (
+        <div className="mb-5">
+          <InlineAlert tone="success">{feedback}</InlineAlert>
+        </div>
+      )}
       <div className="mb-6 max-w-md">
         <FormField
           label="Search collections"
@@ -199,17 +251,23 @@ export function CollectionScreen() {
           {visible.map((order) => (
             <div key={order.id} className="space-y-3">
               <OrderPreviewCard order={order} />
-              <BlockedAction
-                label="Mark as collected"
-                reason="Collection confirmation is unavailable until connected to the order service."
-              />
+              <Button
+                onClick={() => {
+                  updateOrder(order.id, { preparation: 'collected' });
+                  setFeedback(
+                    `Order ${order.id} marked as collected. The customer status is updated.`,
+                  );
+                }}
+              >
+                Mark as collected
+              </Button>
             </div>
           ))}
         </div>
       ) : (
         <EmptyState
           title="Nothing ready for collection"
-          description="No paid, ready sample orders match."
+          description="No paid, ready orders match."
         />
       )}
     </>
@@ -217,6 +275,8 @@ export function CollectionScreen() {
 }
 export function KitchenDraft({ order }: { order: OrderSummaryView }) {
   const [cook, setCook] = useState(order.assignment?.cookId ?? '');
+  const [feedback, setFeedback] = useState('');
+  const { users, updateOrder } = usePreviewData();
   if (
     order.payment.status !== 'paid' ||
     order.preparation === 'awaiting-payment'
@@ -232,7 +292,7 @@ export function KitchenDraft({ order }: { order: OrderSummaryView }) {
   if (order.preparation === 'collected')
     return (
       <Card>
-        <p>This sample order has already been collected.</p>
+        <p>This order has already been collected.</p>
       </Card>
     );
   return (
@@ -244,7 +304,7 @@ export function KitchenDraft({ order }: { order: OrderSummaryView }) {
         onChange={(event) => setCook(event.target.value)}
       >
         <option value="">Choose a cook</option>
-        {staff
+        {users
           .filter((person) => person.role === 'cook')
           .map((person) => (
             <option key={person.id} value={person.id}>
@@ -254,8 +314,8 @@ export function KitchenDraft({ order }: { order: OrderSummaryView }) {
       </SelectField>
       <p className="my-4 text-sm text-slate-500">
         {cook
-          ? 'Draft selection only. The saved sample assignment has not changed.'
-          : 'Choose a cook to preview assignment.'}
+          ? 'Draft selection only. The saved assignment has not changed.'
+          : 'Choose a cook to draft an assignment.'}
       </p>
       <div className="space-y-5">
         <BlockedAction
@@ -263,20 +323,29 @@ export function KitchenDraft({ order }: { order: OrderSummaryView }) {
           reason="Assignment is not connected."
         />
         {order.preparation === 'queued' && (
-          <BlockedAction
-            label="Start preparation"
-            reason="Preparation controls are not connected."
-          />
+          <Button
+            onClick={() => {
+              updateOrder(order.id, { preparation: 'preparing' });
+              setFeedback(`Order ${order.id} moved to Preparing.`);
+            }}
+          >
+            Start preparation
+          </Button>
         )}
         {order.preparation === 'preparing' && (
-          <BlockedAction
-            label="Mark ready"
-            reason="Ready-status updates are not connected."
-          />
+          <Button
+            onClick={() => {
+              updateOrder(order.id, { preparation: 'ready' });
+              setFeedback(`Order ${order.id} marked ready for collection.`);
+            }}
+          >
+            Mark ready for collection
+          </Button>
         )}
         {order.preparation === 'ready' && (
           <Badge tone="success">Ready for cashier collection</Badge>
         )}
+        {feedback && <InlineAlert tone="success">{feedback}</InlineAlert>}
       </div>
     </Card>
   );
@@ -284,6 +353,8 @@ export function KitchenDraft({ order }: { order: OrderSummaryView }) {
 export function KitchenScreen() {
   const [cook, setCook] = useState('all');
   const [search, setSearch] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const { orders, users, updateOrder } = usePreviewData();
   const eligible = kitchenOrders(orders).filter(
     (order) =>
       (cook === 'all' ||
@@ -298,8 +369,13 @@ export function KitchenScreen() {
     <>
       <PageHeader
         title="Kitchen queue"
-        description="Paid sample orders, from first preparation to ready for collection."
+        description="Paid orders, from first preparation to ready for collection."
       />
+      {feedback && (
+        <div className="mb-5">
+          <InlineAlert tone="success">{feedback}</InlineAlert>
+        </div>
+      )}
       <div className="mb-6 grid gap-4 md:grid-cols-2">
         <FormField
           label="Search kitchen orders"
@@ -313,7 +389,7 @@ export function KitchenScreen() {
         >
           <option value="all">All cooks</option>
           <option value="unassigned">Unassigned</option>
-          {staff
+          {users
             .filter((person) => person.role === 'cook')
             .map((person) => (
               <option key={person.id} value={person.id}>
@@ -348,11 +424,39 @@ export function KitchenScreen() {
                 {eligible
                   .filter((order) => order.preparation === status)
                   .map((order) => (
-                    <OrderPreviewCard key={order.id} order={order} />
+                    <div key={order.id} className="space-y-3">
+                      <OrderPreviewCard order={order} />
+                      {status === 'queued' && (
+                        <Button
+                          onClick={() => {
+                            updateOrder(order.id, {
+                              preparation: 'preparing',
+                            });
+                            setFeedback(
+                              `Order ${order.id} moved to Preparing.`,
+                            );
+                          }}
+                        >
+                          Start preparation
+                        </Button>
+                      )}
+                      {status === 'preparing' && (
+                        <Button
+                          onClick={() => {
+                            updateOrder(order.id, { preparation: 'ready' });
+                            setFeedback(
+                              `Order ${order.id} marked ready for collection.`,
+                            );
+                          }}
+                        >
+                          Mark ready for collection
+                        </Button>
+                      )}
+                    </div>
                   ))}
                 {!eligible.some((order) => order.preparation === status) && (
                   <p className="p-3 text-sm text-slate-500">
-                    No sample orders in this column.
+                    No orders in this column.
                   </p>
                 )}
               </div>
@@ -364,15 +468,16 @@ export function KitchenScreen() {
   );
 }
 export function WorkloadScreen() {
+  const { orders, users } = usePreviewData();
   const active = kitchenOrders(orders);
   return (
     <>
       <PageHeader
         title="Cook workload"
-        description="Assignments from paid sample orders. Unpaid orders are excluded."
+        description="Assignments from paid orders. Unpaid orders are excluded."
       />
       <div className="grid gap-6 xl:grid-cols-2">
-        {staff
+        {users
           .filter((person) => person.role === 'cook')
           .map((person) => {
             const assigned = active.filter(
@@ -383,7 +488,7 @@ export function WorkloadScreen() {
                 <Card>
                   <h2 className="text-xl font-semibold">{person.name}</h2>
                   <p className="mt-2 text-sm text-slate-500">
-                    {assigned.length} active sample assignment(s)
+                    {assigned.length} active assignment(s)
                   </p>
                 </Card>
                 <div className="mt-4 space-y-4">
@@ -394,7 +499,7 @@ export function WorkloadScreen() {
                   ) : (
                     <EmptyState
                       title="No active assignments"
-                      description="This cook has no assigned sample work."
+                      description="This cook has no assigned work."
                     />
                   )}
                 </div>

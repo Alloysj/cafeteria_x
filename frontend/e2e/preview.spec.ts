@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
     );
   });
 });
-test('preview routes isolate storage, cart, identities and all API traffic', async ({
+test('customer can place and pay for an order without changing live storage or calling APIs', async ({
   page,
 }) => {
   const requests: string[] = [];
@@ -19,32 +19,51 @@ test('preview routes isolate storage, cart, identities and all API traffic', asy
     requests.push(route.request().url());
     return route.abort();
   });
-  await page.goto('/preview/customer/menu');
+  await page.goto('/preview');
   await expect(
     page.getByText('Preview — sample data; no real transactions.'),
   ).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'Preview cart (0)' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Customer dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: 'Browse menu' }).click();
   await page
-    .getByRole('button', { name: 'Add to preview cart' })
+    .getByRole('button', { name: 'Add to cart' })
     .first()
     .click();
+  await expect(
+    page.getByRole('link', { name: 'Review order (1)' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('cafeteriax.preview.cart.v1')!).items[0]
+          .menuItemId,
+    ),
+  ).toBe('sample-tea');
   await page.getByRole('link', { name: 'Review order (1)' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Review your sample order' }),
+    page.getByRole('heading', { name: 'Review and place your order' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Place order' }).click();
   await expect(
-    page.getByRole('button', { name: 'Place order', exact: true }),
-  ).toBeDisabled();
-  await page.getByRole('link', { name: 'View a sample confirmation' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Sample order confirmation' }),
+    page.getByRole('heading', { name: 'Your order is confirmed' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'View sample progress' }).click();
+  await page.getByRole('link', { name: 'Continue to payment' }).click();
+  await page
+    .getByRole('button', { name: 'Simulate successful cash payment' })
+    .click();
   await expect(
-    page.getByRole('list', { name: 'Order progress' }),
-  ).toContainText('Awaiting payment');
+    page.getByRole('heading', { name: 'Payment successful' }),
+  ).toBeVisible();
+  await expect(page.getByText('Receipt R-106. Your order is now queued for preparation.')).toBeVisible();
+  await page.getByRole('button', { name: 'Track your order' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Order progress' }).locator(
+      '[aria-current="step"]',
+    ),
+  ).toContainText('Kitchen queue');
+  await expect(
+    page.getByRole('button', { name: 'Start preparation' }),
+  ).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('authUser'))).toBe(
     '{"email":"real@example.test","role":"admin","untouched":true}',
   );
@@ -55,48 +74,89 @@ test('preview routes isolate storage, cart, identities and all API traffic', asy
           .menuItemId,
     ),
   ).toBe('real');
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('cafeteriax.preview.cart.v1')!).items,
+    ),
+  ).toEqual([]);
   await page.reload();
   await expect(
-    page.getByRole('link', { name: 'Preview cart (0)' }),
+    page.getByRole('heading', { name: 'Order CX-P106' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Order progress' }).locator(
+      '[aria-current="step"]',
+    ),
+  ).toContainText('Kitchen queue');
   expect(requests).toEqual([]);
 });
-test('cash drafts validate but cannot confirm; kitchen excludes unpaid orders', async ({
+test('cashier, cook, and customer advance a persisted order through collection', async ({
   page,
 }) => {
-  await page.goto('/preview/cashier/orders/CX-P101');
+  await page.goto('/preview/cashier/payments');
+  await page.getByRole('link', { name: 'Record cash payment' }).click();
   await page.getByLabel('Cash received (KES)').fill('10');
   await page.getByRole('button', { name: 'Check cash draft' }).click();
   await expect(
-    page.getByText('Enter enough cash', { exact: false }),
+    page.getByText('Enter enough cash to cover the total', { exact: false }),
   ).toBeVisible();
   await page.getByLabel('Cash received (KES)').fill('400');
   await page.getByRole('button', { name: 'Check cash draft' }).click();
   await expect(
-    page.getByText('No payment was recorded.', { exact: false }),
+    page.getByText('Amount checked. Change would be', { exact: false }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Record cash payment' }).click();
   await expect(
-    page.getByRole('button', { name: 'Confirm cash payment' }),
-  ).toBeDisabled();
-  await page.goto('/preview/kitchen/queue');
-  await expect(page.getByRole('link', { name: 'Order CX-P101' })).toHaveCount(
-    0,
-  );
-  await expect(page.getByRole('link', { name: 'Order CX-P102' })).toBeVisible();
-  await page.getByLabel('Assigned cook').selectOption('sample-cook-1');
-  await expect(page.getByRole('link', { name: 'Order CX-P103' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Order CX-P102' })).toHaveCount(
-    0,
-  );
-  await page.getByRole('link', { name: 'Order CX-P103' }).click();
+    page.getByText('Payment confirmed for order CX-P101. Receipt R-101.'),
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cook', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Kitchen queue' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Order CX-P101' })).toBeVisible();
+  await page.getByRole('link', { name: 'Order CX-P101' }).click();
+  await page
+    .getByRole('button', { name: 'Start preparation', exact: true })
+    .first()
+    .click();
   await expect(
-    page.getByRole('button', { name: 'Mark ready', exact: true }),
-  ).toBeDisabled();
-  await page.goto('/preview/cashier/collection');
-  await expect(page.getByRole('link', { name: 'Order CX-P104' })).toBeVisible();
+    page.getByText('Order CX-P101 moved to Preparing.'),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Mark ready for collection' })
+    .click();
   await expect(
-    page.getByRole('button', { name: 'Mark as collected' }),
-  ).toBeDisabled();
+    page.getByText('Order CX-P101 marked ready for collection.'),
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cashier', exact: true }).click();
+  const mobileNavigation = page.getByRole('button', {
+    name: 'Open workspace navigation',
+  });
+  if (await mobileNavigation.isVisible()) await mobileNavigation.click();
+  await page.getByRole('link', { name: 'Collection', exact: true }).click();
+  await page.getByLabel('Search collections').fill('CX-P101');
+  await page.getByRole('button', { name: 'Mark as collected' }).click();
+  await expect(
+    page.getByText(
+      'Order CX-P101 marked as collected. The customer status is updated.',
+    ),
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Customer', exact: true }).click();
+  await page.getByRole('link', { name: 'View order history' }).click();
+  await page.getByRole('link', { name: 'Order CX-P101' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Order progress' }).locator(
+      '[aria-current="step"]',
+    ),
+  ).toContainText('Collected');
+  await page.reload();
+  await expect(
+    page.getByRole('list', { name: 'Order progress' }).locator(
+      '[aria-current="step"]',
+    ),
+  ).toContainText('Collected');
 });
 test('admin drafts are editable, submissions are disabled and reports derive from paid records', async ({
   page,
@@ -106,6 +166,12 @@ test('admin drafts are editable, submissions are disabled and reports derive fro
     requests.push(route.request().url());
     return route.abort();
   });
+  await page.goto('/preview/admin/overview');
+  await expect(
+    page.getByRole('heading', { name: 'Your cafeteria at a glance' }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent orders' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Menu snapshot' })).toBeVisible();
   await page.goto('/preview/admin/menu');
   await page.getByRole('button', { name: 'New menu draft' }).click();
   await page.getByRole('button', { name: 'Check menu draft' }).click();
@@ -114,7 +180,7 @@ test('admin drafts are editable, submissions are disabled and reports derive fro
   await page.getByLabel('Price (KES)').fill('150.25');
   await page.getByRole('button', { name: 'Check menu draft' }).click();
   await expect(
-    page.getByText('Draft is valid. The sample menu has not changed.'),
+    page.getByText('Draft is valid. The menu has not changed.'),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Save menu item' }),
@@ -174,7 +240,10 @@ test('account and notification states work locally without connections', async (
     page.getByText('No connection attempt is being made.', { exact: false }),
   ).toBeVisible();
   await page.getByLabel('Show notifications').selectOption('all');
-  await page.getByRole('link', { name: 'View sample order' }).first().click();
+  await page
+    .getByRole('link', { name: 'View order', exact: true })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/preview\/customer\/orders\/CX-P104$/);
 });
 test('preview screen states, mobile navigation and narrow tables are accessible', async ({
@@ -183,8 +252,8 @@ test('preview screen states, mobile navigation and narrow tables are accessible'
   await page.goto('/preview/admin/reports');
   for (const [value, text] of [
     ['loading', 'Loading content'],
-    ['empty', 'No sample results'],
-    ['error', 'Sample error'],
+    ['empty', 'No results'],
+    ['error', 'This screen could not load'],
     ['unavailable', 'Feature unavailable'],
   ]) {
     await page.getByLabel('Screen state', { exact: true }).selectOption(value);
@@ -193,7 +262,7 @@ test('preview screen states, mobile navigation and narrow tables are accessible'
   await page.getByLabel('Screen state', { exact: true }).selectOption('error');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Sample sales & order reports' }),
+    page.getByRole('heading', { name: 'Sales & order reports' }),
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 900 });
   expect(

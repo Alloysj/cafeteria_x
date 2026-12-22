@@ -4,6 +4,7 @@ import { readStorage } from '../utils/storage';
 import { toMinorUnits } from '../utils/money';
 
 export const CART_KEY = 'cafeteriax.cart.v1';
+export const PREVIEW_CART_KEY = 'cafeteriax.preview.cart.v1';
 export const CartContext = createContext<CartState | null>(null);
 export type CartAction =
   | { type: 'add'; item: Omit<CartItem, 'quantity'> }
@@ -28,9 +29,9 @@ export function validCartItem(value: unknown): value is CartItem {
     (item.imageUrl === undefined || typeof item.imageUrl === 'string')
   );
 }
-export function restoreCart(): CartItem[] {
+export function restoreCart(storageKey = CART_KEY): CartItem[] {
   try {
-    const saved: unknown = JSON.parse(readStorage(CART_KEY) ?? 'null');
+    const saved: unknown = JSON.parse(readStorage(storageKey) ?? 'null');
     if (
       !saved ||
       typeof saved !== 'object' ||

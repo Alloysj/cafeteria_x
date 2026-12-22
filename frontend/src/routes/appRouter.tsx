@@ -65,7 +65,7 @@ export function AppRoutes() {
         <Route element={<CustomerLayout />}>
           <Route path="/cafeteria" element={<Home />} />
           <Route path="/orders/new" element={<PlaceOrder />} />
-          <Route element={<PrivateRoute />}>
+          <Route element={<PrivateRoute allowedRoles={['customer']} />}>
             <Route path="/orders/:id/summary" element={<OrderSummary />} />
             <Route path="/orders/:id/pay" element={<PayOrder />} />
             <Route path="/orders/history" element={<OrderHistory />} />
@@ -76,9 +76,7 @@ export function AppRoutes() {
             <Route path="/admin" element={<AdminDashboard />} />
           </Route>
           <Route
-            element={
-              <PrivateRoute allowedRoles={['cashier', 'cook', 'admin']} />
-            }
+            element={<PrivateRoute allowedRoles={['cashier', 'cook']} />}
           >
             <Route path="/staff" element={<StaffDashboard />} />
             <Route path="/staff/orders" element={<Orders />} />

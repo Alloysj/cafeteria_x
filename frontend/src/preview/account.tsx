@@ -8,17 +8,17 @@ import {
   UnavailableState,
 } from '../components/feedback';
 import type { SessionView } from '../types/screens';
-import { customer, staff } from './fixtures';
-import { usePreview, workspaceLabels } from './state';
+import { usePreview, usePreviewData, workspaceLabels } from './state';
 import { BlockedAction, SelectField } from './components';
 
 export function IdentityScreen() {
   const { workspace } = usePreview();
+  const { users } = usePreviewData();
   const [status, setStatus] = useState<SessionView['state']>('authenticated');
   const user =
     workspace === 'customer'
-      ? customer
-      : staff.find(
+      ? users.find((person) => person.role === 'customer')!
+      : users.find(
           (person) =>
             person.role === (workspace === 'kitchen' ? 'cook' : workspace),
         )!;
@@ -38,7 +38,7 @@ export function IdentityScreen() {
             setStatus(event.target.value as SessionView['state'])
           }
         >
-          <option value="authenticated">Signed in (sample)</option>
+          <option value="authenticated">Signed in</option>
           <option value="signed-out">Signed out</option>
           <option value="checking">Checking session</option>
           <option value="expired">Session expired</option>
@@ -47,13 +47,13 @@ export function IdentityScreen() {
       </div>
       {session.state === 'checking' && (
         <Card>
-          <Spinner label="Checking your session… (preview)" />
+          <Spinner label="Checking your session…" />
         </Card>
       )}
       {session.state === 'signed-out' && (
         <EmptyState
           title="You're signed out"
-          description="A real session is not connected in this preview."
+          description="You are not signed in."
         />
       )}
       {session.state === 'expired' && (
@@ -65,23 +65,20 @@ export function IdentityScreen() {
       {session.state === 'forbidden' && (
         <UnavailableState
           title="You don't have access"
-          description="A verified staff role is required for this workspace. This is a sample access-denied screen."
+          description="A verified staff role is required for this workspace."
         />
       )}
       {session.state === 'authenticated' && (
         <Card>
-          <Badge>Sample {workspaceLabels[workspace]} account</Badge>
+          <Badge>{workspaceLabels[workspace]}</Badge>
           <h2 className="mt-5 text-xl font-semibold">{session.user.name}</h2>
           <p className="mt-2 break-words text-slate-600">
             {session.user.email}
           </p>
-          <p className="mt-4 text-sm text-slate-500">
-            This identity is a fixture, not a verified session.
-          </p>
           <div className="mt-6">
             <BlockedAction
               label="Restore verified session"
-              reason="Session restoration and server-verified roles are not connected yet."
+              reason="Session restoration is not connected yet."
             />
           </div>
         </Card>
@@ -90,7 +87,8 @@ export function IdentityScreen() {
   );
 }
 export function NotificationsScreen() {
-  const { workspace, notifications, markRead } = usePreview();
+  const { workspace } = usePreview();
+  const { notifications, markRead } = usePreviewData();
   const [filter, setFilter] = useState('all');
   const [connection, setConnection] = useState('unavailable');
   const visible = notifications.filter(
@@ -100,7 +98,7 @@ export function NotificationsScreen() {
     <>
       <PageHeader
         title="Notifications"
-        description="Sample updates from the cafeteria. Read state is local to this preview."
+        description="Updates from the cafeteria. Read state is saved in this browser."
       />
       <div className="mb-5 grid gap-4 md:grid-cols-2">
         <SelectField
@@ -123,16 +121,16 @@ export function NotificationsScreen() {
       </div>
       <InlineAlert>
         {connection === 'reconnecting'
-          ? 'Preview: reconnecting… No connection attempt is being made.'
+          ? 'Reconnecting state shown. No connection attempt is being made.'
           : connection === 'disconnected'
-            ? 'Preview: connection lost. Sample updates remain available.'
+            ? 'Connection lost. Updates remain available.'
             : 'Live updates are not connected. No emails or SMS are sent.'}
       </InlineAlert>
       <div className="mt-6 space-y-4">
         {!visible.length ? (
           <EmptyState
             title="You're all caught up"
-            description="There are no unread sample notifications."
+            description="There are no unread notifications."
           />
         ) : (
           visible.map((item) => (
@@ -153,7 +151,7 @@ export function NotificationsScreen() {
                   className="btn btn-secondary"
                   to={`/preview/${workspace}/orders/${item.orderId}`}
                 >
-                  View sample order
+                  View order
                 </Link>
                 <button
                   className="btn btn-secondary"

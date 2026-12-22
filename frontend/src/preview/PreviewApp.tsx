@@ -13,10 +13,13 @@ import {
 import { CartProvider } from '../context/CartProvider';
 import { useCart } from '../hooks/useCart';
 import { IconButton } from '../components/ui';
+import { Button } from '../components/ui';
 import { Drawer } from '../components/Drawer';
 import NotificationBell from '../components/NotificationBell';
 import { EmptyState } from '../components/feedback';
-import { notifications as initialNotifications } from './fixtures';
+import { PREVIEW_CART_KEY } from '../context/cart-state';
+import { PreviewDataProvider } from './data-state';
+import { usePreviewData } from './state';
 import {
   PreviewContext,
   links,
@@ -28,11 +31,13 @@ import {
 import { ScreenState, SelectField } from './components';
 import { IdentityScreen, NotificationsScreen } from './account';
 import {
+  CustomerDashboard,
   CustomerMenu,
   CustomerCheckout,
   CustomerHistory,
   OrderDetails,
   ConfirmationScreen,
+  CustomerPayment,
 } from './customer';
 import {
   CashierScreen,
@@ -51,9 +56,9 @@ function PreviewShell() {
   const { workspace: raw } = useParams();
   const workspace = raw as Workspace;
   const [search, setSearch] = useSearchParams();
-  const [notifications, setNotifications] = useState(initialNotifications);
   const [navOpen, setNavOpen] = useState(false);
   const { totalQuantity } = useCart();
+  const { notifications, markRead, resetPreview } = usePreviewData();
   const location = useLocation();
   if (!workspaces.includes(workspace))
     return (
@@ -63,7 +68,7 @@ function PreviewShell() {
           description="Choose one of the available workspaces."
           action={
             <Link className="btn btn-primary" to="/preview/customer/menu">
-              Customer preview
+              Customer workspace
             </Link>
           }
         />
@@ -84,14 +89,14 @@ function PreviewShell() {
     else next.set('state', value);
     setSearch(next, { replace: true });
   };
-  const markRead = (id: string) =>
-    setNotifications((items) =>
-      items.map((item) => (item.id === id ? { ...item, isRead: true } : item)),
-    );
+  const resetDemo = () => {
+    resetPreview();
+    setScenario('ready');
+  };
   const navigation = (
     <>
       <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">
-        {workspaceLabels[workspace]} preview
+        {workspaceLabels[workspace]} workspace
       </p>
       {[
         ...links[workspace],
@@ -135,7 +140,7 @@ function PreviewShell() {
                 to="/preview/customer/checkout"
                 className="btn btn-secondary"
               >
-                Preview cart ({totalQuantity})
+                Cart ({totalQuantity})
               </Link>
               <NotificationBell
                 notifications={notifications.map((item) => ({
@@ -144,6 +149,9 @@ function PreviewShell() {
                 }))}
                 markAsRead={markRead}
               />
+              <Button variant="secondary" onClick={resetDemo}>
+                Reset demo data
+              </Button>
               <IconButton
                 className="lg:hidden"
                 label="Open workspace navigation"
@@ -157,10 +165,10 @@ function PreviewShell() {
         <div className="page-container grid gap-4 border-b border-slate-200 py-5 md:grid-cols-[1fr_220px]">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-              Choose a sample workspace
+              Choose a workspace
             </p>
             <nav
-              aria-label="Preview workspaces"
+              aria-label="Workspaces"
               className="flex flex-wrap gap-2"
             >
               {workspaces.map((item) => (
@@ -200,8 +208,7 @@ function PreviewShell() {
           </main>
         </div>
         <footer className="page-container border-t border-slate-200 py-6 text-sm text-slate-500">
-          Development preview only. Reloading resets local drafts and the
-          preview cart.{' '}
+          Orders and the cart are saved in this browser.{' '}
           <Link className="font-semibold text-blue-700" to="/cafeteria">
             Leave preview
           </Link>
@@ -230,37 +237,41 @@ function PreviewMissing() {
   return (
     <EmptyState
       title="Screen not found"
-      description="Choose a page from the preview navigation."
+      description="Choose a page from the navigation."
     />
   );
 }
 export default function PreviewApp() {
   return (
-    <CartProvider persist={false}>
-      <Routes>
-        <Route
-          index
-          element={<Navigate to="/preview/customer/menu" replace />}
-        />
-        <Route path=":workspace" element={<PreviewShell />}>
-          <Route index element={<WorkspaceIndex />} />
-          <Route path="account" element={<IdentityScreen />} />
-          <Route path="notifications" element={<NotificationsScreen />} />
-          <Route path="orders/:id" element={<OrderDetails />} />
-          <Route path="confirmation/:id" element={<ConfirmationScreen />} />
-          <Route path="menu" element={<WorkspaceMenu />} />
-          <Route path="checkout" element={<CustomerCheckout />} />
-          <Route path="history" element={<CustomerHistory />} />
-          <Route path="payments" element={<CashierScreen />} />
-          <Route path="collection" element={<CollectionScreen />} />
-          <Route path="queue" element={<KitchenScreen />} />
-          <Route path="workload" element={<WorkloadScreen />} />
-          <Route path="overview" element={<AdminOverview />} />
-          <Route path="staff" element={<StaffManagement />} />
-          <Route path="reports" element={<ReportsScreen />} />
-          <Route path="*" element={<PreviewMissing />} />
-        </Route>
-      </Routes>
+    <CartProvider storageKey={PREVIEW_CART_KEY}>
+      <PreviewDataProvider>
+        <Routes>
+          <Route
+            index
+            element={<Navigate to="/preview/customer/dashboard" replace />}
+          />
+          <Route path=":workspace" element={<PreviewShell />}>
+            <Route index element={<WorkspaceIndex />} />
+            <Route path="account" element={<IdentityScreen />} />
+            <Route path="notifications" element={<NotificationsScreen />} />
+            <Route path="orders/:id" element={<OrderDetails />} />
+            <Route path="confirmation/:id" element={<ConfirmationScreen />} />
+            <Route path="payment/:id" element={<CustomerPayment />} />
+            <Route path="dashboard" element={<CustomerDashboard />} />
+            <Route path="menu" element={<WorkspaceMenu />} />
+            <Route path="checkout" element={<CustomerCheckout />} />
+            <Route path="history" element={<CustomerHistory />} />
+            <Route path="payments" element={<CashierScreen />} />
+            <Route path="collection" element={<CollectionScreen />} />
+            <Route path="queue" element={<KitchenScreen />} />
+            <Route path="workload" element={<WorkloadScreen />} />
+            <Route path="overview" element={<AdminOverview />} />
+            <Route path="staff" element={<StaffManagement />} />
+            <Route path="reports" element={<ReportsScreen />} />
+            <Route path="*" element={<PreviewMissing />} />
+          </Route>
+        </Routes>
+      </PreviewDataProvider>
     </CartProvider>
   );
 }
