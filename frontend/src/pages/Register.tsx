@@ -33,6 +33,17 @@ export default function Register() {
   };
   return (
     <div className="mx-auto max-w-md">
+      <Link
+        to="/"
+        aria-label="CafeteriaX home"
+        className="mb-6 flex justify-center"
+      >
+        <img
+          src="/brand/cafeteriaX-logo-stacked.svg"
+          alt="CafeteriaX — your order is brewing"
+          className="h-auto w-40"
+        />
+      </Link>
       <PageHeader
         title="Join CafeteriaX"
         description="Create your account and make yourself at home."

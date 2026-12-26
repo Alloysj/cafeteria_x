@@ -1,0 +1,17 @@
+{
+  "name": "CafeteriaX",
+  "short_name": "CafeteriaX",
+  "description": "Explore the CafeteriaX menu and plan your next cafeteria break.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5EBD7",
+  "theme_color": "#3B2314",
+  "icons": [
+    {
+      "src": "/brand/cafeteriaX-app-icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ]
+}

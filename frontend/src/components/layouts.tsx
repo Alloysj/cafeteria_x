@@ -13,11 +13,17 @@ function RouteReset() {
 }
 function Footer() {
   return (
-    <footer className="mt-auto border-t border-slate-200 bg-white py-6">
+    <footer className="mt-auto border-t border-[#5A4232] bg-[#3B2314] py-6 text-[#F5EBD7]">
       <PageContainer>
-        <div className="flex flex-wrap justify-between gap-2 text-sm text-slate-500">
-          <span>CafeteriaX · A better cafeteria day.</span>
-          <span>© {new Date().getFullYear()} CafeteriaX</span>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <img
+            src="/brand/cafeteriaX-logo-reversed.svg"
+            alt="CafeteriaX — your order is brewing"
+            className="h-14 w-auto max-w-full"
+          />
+          <span className="text-sm text-[#E8DCC4]">
+            © {new Date().getFullYear()} CafeteriaX
+          </span>
         </div>
       </PageContainer>
     </footer>

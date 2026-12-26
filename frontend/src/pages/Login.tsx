@@ -20,6 +20,17 @@ export default function Login() {
   };
   return (
     <div className="mx-auto max-w-md">
+      <Link
+        to="/"
+        aria-label="CafeteriaX home"
+        className="mb-6 flex justify-center"
+      >
+        <img
+          src="/brand/cafeteriaX-logo-stacked.svg"
+          alt="CafeteriaX — your order is brewing"
+          className="h-auto w-40"
+        />
+      </Link>
       <PageHeader
         title="Welcome back"
         description="Sign in to your CafeteriaX account."

@@ -30,17 +30,19 @@ export function Brand() {
     <Link
       to="/"
       aria-label="CafeteriaX home"
-      className="inline-flex min-h-11 shrink-0 items-center gap-2 font-bold tracking-tight"
+      className="inline-flex min-h-11 shrink-0 items-center"
     >
-      <span
-        aria-hidden="true"
-        className="grid h-9 w-9 place-items-center rounded-xl bg-blue-600 text-lg text-white"
-      >
-        C
-      </span>
-      <span className="max-[359px]:sr-only">
-        Cafeteria<span className="text-blue-600">X</span>
-      </span>
+      <picture>
+        <source
+          media="(max-width: 480px)"
+          srcSet="/brand/cafeteriaX-mark.svg"
+        />
+        <img
+          src="/brand/cafeteriaX-logo-mono.svg"
+          alt="CafeteriaX"
+          className="h-11 w-auto max-w-[min(11rem,55vw)] object-contain"
+        />
+      </picture>
     </Link>
   );
 }

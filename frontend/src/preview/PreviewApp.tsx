@@ -129,11 +129,21 @@ function PreviewShell() {
         <div className="bg-amber-100 px-4 py-3 text-center text-sm font-semibold text-amber-950">
           Preview — sample data; no real transactions.
         </div>
-        <header className="border-b border-slate-200 bg-white">
+        <header className="border-b border-[#5A4232] bg-[#3B2314]">
           <div className="page-container flex flex-wrap items-center justify-between gap-3 py-4">
-            <Link className="font-bold text-xl text-blue-700" to="/preview">
-              CafeteriaX{' '}
-              <span className="text-sm font-normal text-slate-500">Studio</span>
+            <Link
+              className="flex min-h-11 items-center gap-3"
+              to="/preview"
+              aria-label="CafeteriaX Studio home"
+            >
+              <img
+                src="/brand/cafeteriaX-logo-reversed.svg"
+                alt="CafeteriaX"
+                className="h-14 w-auto max-w-[min(15rem,55vw)]"
+              />
+              <span className="text-sm font-medium text-[#F5EBD7]">
+                Studio
+              </span>
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <Link
