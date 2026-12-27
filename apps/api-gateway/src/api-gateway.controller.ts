@@ -4,13 +4,35 @@ import {
   Body,
   Inject,
   Get,
+  InternalServerErrorException,
   Put,
   Param,
   Delete,
   ParseIntPipe,
+  Req,
+  Res,
+  NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
+import type { Request, Response } from 'express';
 import { firstValueFrom } from 'rxjs';
+import {
+  clearSessionCookie,
+  createSessionToken,
+  isSessionUser,
+  readSessionToken,
+  serializeSessionCookie,
+  sessionTokenFromCookie,
+} from './session';
+
+function requireCustomer(request: Request) {
+  const user = readSessionToken(
+    sessionTokenFromCookie(request.headers.cookie),
+  );
+  if (!user) throw new UnauthorizedException('Please sign in to continue.');
+  return user;
+}
 
 @Controller()
 export class ApiGatewayController {
@@ -22,19 +44,38 @@ export class ApiGatewayController {
   ) {}
 
   @Get('api/orders')
-  getOrders() {
-    return this.ordersClient.send({ cmd: 'get_orders' }, {});
+  getOrders(@Req() request: Request) {
+    const user = requireCustomer(request);
+    return this.ordersClient.send(
+      { cmd: 'get_orders_by_customer_user_id' },
+      { customerUserId: user.id },
+    );
+  }
+
+  @Get('api/orders/me')
+  getMyOrders(@Req() request: Request) {
+    return this.getOrders(request);
   }
 
   @Get('api/orders/:id')
-  getOrderById(@Param('id', ParseIntPipe) id: number) {
-    return this.ordersClient.send({ cmd: 'get_order_by_id' }, { id });
+  getOrderById(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: Request,
+  ) {
+    const user = requireCustomer(request);
+    return this.ordersClient.send(
+      { cmd: 'get_order_by_customer_user_id' },
+      { id, customerUserId: user.id },
+    );
   }
 
   @Post('api/orders/create')
-  createOrder(@Body() data: any) {
-    console.log(data, 'Received order...');
-    return this.ordersClient.send({ cmd: 'create_order' }, data);
+  createOrder(@Body() data: any, @Req() request: Request) {
+    const user = requireCustomer(request);
+    return this.ordersClient.send(
+      { cmd: 'create_order' },
+      { ...data, customerUserId: user.id },
+    );
   }
 
   // Kitchen management endpoints
@@ -85,11 +126,21 @@ export class ApiGatewayController {
   }
 
   @Get('api/payments/:orderId')
-  getPayment(@Param('orderId') orderId: string) {
-    console.log('Fetching payment for orderId:', orderId);
+  async getPayment(
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Req() request: Request,
+  ) {
+    const user = requireCustomer(request);
+    const order = await firstValueFrom(
+      this.ordersClient.send(
+        { cmd: 'get_order_by_customer_user_id' },
+        { id: orderId, customerUserId: user.id },
+      ),
+    );
+    if (!order) throw new NotFoundException('Order not found.');
     return this.paymentClient.send(
       { cmd: 'get_payment' },
-      { orderId: Number(orderId) },
+      { orderId },
     );
   }
 
@@ -108,8 +159,43 @@ export class ApiGatewayController {
     return this.usersClient.send({ cmd: 'create_user' }, data);
   }
   @Post('api/login')
-  loginUser(@Body() data: any) {
-    return this.usersClient.send({ cmd: 'login_user' }, data);
+  async loginUser(
+    @Body() data: any,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await firstValueFrom(
+      this.usersClient.send({ cmd: 'login_user' }, data),
+    );
+    if (result?.success && !isSessionUser(result.user))
+      throw new InternalServerErrorException(
+        'User service returned an invalid login profile.',
+      );
+    if (result?.success) {
+      response.setHeader(
+        'Set-Cookie',
+        serializeSessionCookie(createSessionToken(result.user)),
+      );
+    }
+    return result;
+  }
+
+  @Get('api/session')
+  getSession(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const user = readSessionToken(
+      sessionTokenFromCookie(request.headers.cookie),
+    );
+    if (!user) throw new UnauthorizedException('Please sign in to continue.');
+    return { user };
+  }
+
+  @Post('api/logout')
+  logout(@Res({ passthrough: true }) response: Response) {
+    response.setHeader('Set-Cookie', clearSessionCookie());
+    return { success: true, message: 'Logged out' };
   }
 
   @Put('api/users/:id')
@@ -128,11 +214,8 @@ export class ApiGatewayController {
   }
 
   @Get('test-order')
-  async testOrder() {
-    const response = await firstValueFrom(
-      this.ordersClient.send({ cmd: 'get_orders' }, {}),
-    );
-    return response;
+  testOrder(@Req() request: Request) {
+    return this.getOrders(request);
   }
 
   @Get('test-menu')

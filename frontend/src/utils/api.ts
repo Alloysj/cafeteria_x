@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { getCookie } from './cookie';
 
 export type ApiErrorKind =
   | 'network'
@@ -65,11 +64,6 @@ export const api = axios.create({
   withCredentials: true,
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
-});
-api.interceptors.request.use((config) => {
-  const token = getCookie('authToken');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
 });
 api.interceptors.response.use(
   (response) => response,

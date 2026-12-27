@@ -8,12 +8,25 @@ export class OrdersController {
 
   @MessagePattern({ cmd: 'create_order' })
   createOrder(data: any) {
-    console.log(data, 'Received order...');
     return this.ordersService.createOrder(data);
   }
   @MessagePattern({ cmd: 'get_orders' })
   getAllOrders() {
     return this.ordersService.findAll();
+  }
+  @MessagePattern({ cmd: 'get_orders_by_customer_user_id' })
+  getOrdersByCustomerUserId(data: { customerUserId: string }) {
+    return this.ordersService.findByCustomerUserId(data.customerUserId);
+  }
+  @MessagePattern({ cmd: 'get_order_by_customer_user_id' })
+  getOrderByCustomerUserId(data: {
+    id: number;
+    customerUserId: string;
+  }) {
+    return this.ordersService.findByIdForCustomer(
+      data.id,
+      data.customerUserId,
+    );
   }
   @MessagePattern({ cmd: 'get_order_by_id' })
   getOrderById(data: any) {

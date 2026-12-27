@@ -26,15 +26,24 @@ export class UsersService {
     try {
       const user = await this.prisma.user.findUnique({
         where: { email: data.email },
-        select: { password: true },
+        select: { id: true, name: true, email: true, password: true },
       });
       const valid = user?.password
         ? await bcrypt.compare(data.password, user.password)
         : false;
-      if (!valid) {
+      if (!user || !valid) {
         return { success: false, message: 'Invalid credentials' };
       }
-      return { success: true, message: 'Login successful' };
+      return {
+        success: true,
+        message: 'Login successful',
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: 'customer' as const,
+        },
+      };
     } catch {
       return { success: false, message: 'Login failed' };
     }

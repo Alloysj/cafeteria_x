@@ -41,7 +41,6 @@ function restoreUser(): User | null {
             ? { name: saved.name }
             : {}),
         };
-      return { email: saved.email, role: 'customer' };
     }
   } catch {
     /* Ignore invalid local display state. */
@@ -50,32 +49,54 @@ function restoreUser(): User | null {
 }
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(restoreUser);
-  const [isLoading, setLoading] = useState(false);
+  const [isLoading, setLoading] = useState(
+    () => !restoreUser()?.isDemo,
+  );
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const sessionStarted = useRef(false);
   const { clearCart } = useCart();
   useEffect(() => {
-    if (user) writeStorage('authUser', JSON.stringify(user));
+    if (user?.isDemo) writeStorage('authUser', JSON.stringify(user));
     else removeStorage('authUser');
   }, [user]);
-  const authenticate = async (
-    payload: RegisterRequest | { email: string; password: string },
-    registration: boolean,
-  ) => {
+  useEffect(() => {
+    if (user?.isDemo) {
+      sessionStarted.current = true;
+      setLoading(false);
+      return;
+    }
+    if (sessionStarted.current) return;
+    sessionStarted.current = true;
+    let active = true;
+    void authService
+      .session()
+      .then(({ user: account }) => {
+        if (active) setUser(account);
+      })
+      .catch((cause) => {
+        const failure = normalizeError(cause);
+        if (active && failure.kind !== 'unauthorized')
+          setError(failure.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.isDemo]);
+  const register = async (payload: RegisterRequest) => {
     if (busy.current) return false;
     busy.current = true;
     setLoading(true);
     setError(null);
     try {
-      const result = registration
-        ? await authService.register(payload as RegisterRequest)
-        : await authService.login(payload);
+      const result = await authService.register(payload);
       if (!result.success) {
         setError(result.message);
         return false;
       }
-      if (!registration)
-        setUser({ email: payload.email, role: 'customer' });
       return true;
     } catch (cause) {
       setError(normalizeError(cause).message);
@@ -90,36 +111,52 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const demoAccount = DEMO_ACCOUNTS.find(
       (account) => account.email === normalizedEmail,
     );
-    if (!demoAccount)
-      return (await authenticate(
-        { email: normalizedEmail, password },
-        false,
-      ))
-        ? 'customer'
-        : null;
-
     if (busy.current) return null;
     busy.current = true;
     setLoading(true);
     setError(null);
     try {
-      if (password !== DEMO_PASSWORD) {
-        setError('Use the demo password shown above.');
+      if (demoAccount) {
+        if (password !== DEMO_PASSWORD) {
+          setError('Use the demo password shown above.');
+          return null;
+        }
+        setUser({
+          email: demoAccount.email,
+          name: demoAccount.name,
+          role: demoAccount.role,
+          isDemo: true,
+        });
+        return demoAccount.role;
+      }
+
+      const result = await authService.login({
+        email: normalizedEmail,
+        password,
+      });
+      if (!result.success) {
+        setError(result.message);
         return null;
       }
-      setUser({
-        email: demoAccount.email,
-        name: demoAccount.name,
-        role: demoAccount.role,
-        isDemo: true,
-      });
-      return demoAccount.role;
+      if (!result.user) {
+        setError('The login response did not include an account.');
+        return null;
+      }
+      setUser(result.user);
+      return result.user.role;
+    } catch (cause) {
+      setError(normalizeError(cause).message);
+      return null;
     } finally {
       busy.current = false;
       setLoading(false);
     }
   };
   const logout = () => {
+    if (user && !user.isDemo)
+      void authService.logout().catch((cause) => {
+        setError(normalizeError(cause).message);
+      });
     setUser(null);
     setError(null);
     removeStorage('authUser');
@@ -132,7 +169,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         isLoading,
         error,
         login,
-        register: (payload) => authenticate(payload, true),
+        register,
         logout,
       }}
     >

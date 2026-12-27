@@ -1,4 +1,12 @@
 export type AuthResult = { success: boolean; message: string };
+export type AccountUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'customer';
+};
+export type LoginResult = AuthResult & { user?: AccountUser };
+export type SessionResult = { user: AccountUser };
 export type LoginRequest = { email: string; password: string };
 export type RegisterRequest = LoginRequest & { name: string };
 export type OrderStatus = 'Queued' | 'InProgress' | 'Ready' | 'Completed';

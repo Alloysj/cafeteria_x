@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { ClientProxy } from '@nestjs/microservices';
-import { OrderStatus } from '../../libs/common/order-status.enum';
+import { OrderStatus } from '../../../libs/common/order-status.enum';
 
 @Injectable()
 export class OrdersService {
@@ -22,6 +22,19 @@ export class OrdersService {
 
   findAll() {
     return this.prisma.order.findMany();
+  }
+
+  findByCustomerUserId(customerUserId: string) {
+    return this.prisma.order.findMany({
+      where: { customerUserId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  findByIdForCustomer(id: number, customerUserId: string) {
+    return this.prisma.order.findFirst({
+      where: { id, customerUserId },
+    });
   }
 
   findById(id: number) {

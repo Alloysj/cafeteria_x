@@ -1,9 +1,12 @@
 import type {
   AuthResult,
+  AccountUser,
+  LoginResult,
   MenuItem,
   Order,
   OrderStatus,
   Payment,
+  SessionResult,
 } from '../types/api';
 import { ApiError } from '../utils/api';
 type RecordValue = Record<string, unknown>;
@@ -29,6 +32,19 @@ export function contract<T>(
 }
 export const isAuthResult = (v: unknown): v is AuthResult =>
   record(v) && typeof v.success === 'boolean' && text(v.message);
+export const isAccountUser = (v: unknown): v is AccountUser =>
+  record(v) &&
+  text(v.id) &&
+  text(v.name) &&
+  text(v.email) &&
+  v.role === 'customer';
+export const isLoginResult = (v: unknown): v is LoginResult =>
+  record(v) &&
+  typeof v.success === 'boolean' &&
+  text(v.message) &&
+  (!v.success || isAccountUser(v.user));
+export const isSessionResult = (v: unknown): v is SessionResult =>
+  record(v) && isAccountUser(v.user);
 export const isMenuItem = (v: unknown): v is MenuItem =>
   record(v) &&
   text(v.id) &&

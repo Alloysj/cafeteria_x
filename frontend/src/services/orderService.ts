@@ -4,7 +4,7 @@ import { arrayOf, contract, isOrder } from './contracts';
 export const orderService = {
   async list(signal?: AbortSignal) {
     return contract(
-      (await api.get<unknown>('/api/orders', { signal })).data,
+      (await api.get<unknown>('/api/orders/me', { signal })).data,
       arrayOf(isOrder),
     );
   },

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CartProvider } from '../src/context/CartProvider';
@@ -6,6 +6,7 @@ import { AuthProvider } from '../src/context/AuthContext';
 import useAuth from '../src/hooks/useAuth';
 import { useCart } from '../src/hooks/useCart';
 import { authService } from '../src/services/authService';
+import { ApiError } from '../src/utils/api';
 import Login from '../src/pages/Login';
 import {
   DEMO_ACCOUNTS,
@@ -54,10 +55,26 @@ function CurrentPath() {
   return <output data-testid="path">{pathname}</output>;
 }
 describe('authentication display state', () => {
+  beforeEach(() => {
+    vi.spyOn(authService, 'session').mockRejectedValue(
+      new ApiError('unauthorized', 'Please sign in to continue.', 401),
+    );
+    vi.spyOn(authService, 'logout').mockResolvedValue({
+      success: true,
+      message: 'Logged out',
+    });
+  });
+
   it('retains cart on login and clears it on logout', async () => {
     vi.spyOn(authService, 'login').mockResolvedValue({
       success: true,
       message: 'Login successful',
+      user: {
+        id: 'user-id',
+        name: 'Test Customer',
+        email: 'test@example.com',
+        role: 'customer',
+      },
     });
     render(
       <CartProvider>
@@ -112,6 +129,11 @@ describe('authentication display state', () => {
         </CartProvider>,
       );
 
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Log in' }),
+        ).toBeEnabled(),
+      );
       fireEvent.click(screen.getByRole('button', { name: account.label }));
       fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 

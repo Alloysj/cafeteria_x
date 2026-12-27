@@ -28,12 +28,21 @@ describe('Authentication results', () => {
     });
   });
 
-  it('returns only a success message after verifying the login password', async () => {
+  it('returns a safe customer profile after verifying the login password', async () => {
+    const { password: _password, ...account } = credentials;
     prisma.user.findUnique.mockResolvedValue({
-      ...credentials, password: await bcrypt.hash(credentials.password, 4),
+      id: 'user-id',
+      ...account,
+      password: await bcrypt.hash(credentials.password, 4),
     });
     await expect(service.loginUser(credentials)).resolves.toEqual({
       success: true, message: 'Login successful',
+      user: {
+        id: 'user-id',
+        name: credentials.name,
+        email: credentials.email,
+        role: 'customer',
+      },
     });
   });
 

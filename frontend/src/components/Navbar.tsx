@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Brand,
   NavigationLinks,
@@ -7,9 +7,15 @@ import {
 } from './navigation';
 import { CartBadge, CartDrawer } from './cart';
 import { IconButton } from './ui';
+import useAuth from '../hooks/useAuth';
 export default function AppHeader() {
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
+  const showCart = !user || user.role === 'customer';
+  useEffect(() => {
+    if (!showCart) setCartOpen(false);
+  }, [showCart]);
   return (
     <>
       <a
@@ -25,7 +31,7 @@ export default function AppHeader() {
             <NavigationLinks />
           </nav>
           <div className="flex items-center gap-2">
-            <CartBadge onClick={() => setCartOpen(true)} />
+            {showCart && <CartBadge onClick={() => setCartOpen(true)} />}
             <div className="hidden gap-2 lg:flex">
               <AccountLinks />
             </div>
@@ -41,7 +47,9 @@ export default function AppHeader() {
           </div>
         </div>
       </header>
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+      {showCart && (
+        <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+      )}
       <MobileNavigation open={menuOpen} onClose={() => setMenuOpen(false)} />
     </>
   );

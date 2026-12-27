@@ -11,7 +11,9 @@ export default function OrderCard({ order }: { order: Order }) {
       <p className="mt-4 break-words text-slate-600">{order.item}</p>
       <p className="mt-3 font-semibold">{formatMoney(order.totalAmount)}</p>
       <p className="mt-2 text-sm text-slate-500">
-        Payment status is shown in order details.
+        <time dateTime={order.createdAt}>
+          {new Date(order.createdAt).toLocaleString()}
+        </time>
       </p>
     </Card>
   );

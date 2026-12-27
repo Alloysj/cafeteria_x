@@ -21,11 +21,14 @@ enum OrderStatus {
   InProgress
   Ready
   Completed
+
+  @@schema("orders")
 }
 
 model Order {
   id            Int      @id @default(autoincrement())
   customerId    Int      @map("customer_id")
+  customerUserId String? @map("customer_user_id")
   item          String
   status        OrderStatus @default(Queued)
   totalAmount   Float    @map("total_amount")
@@ -33,6 +36,7 @@ model Order {
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@map("orders") // <== THIS maps to the lowercase table you created manually
+  @@index([customerUserId, createdAt])
   @@schema("orders")
 }
 
